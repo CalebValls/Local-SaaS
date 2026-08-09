@@ -1,0 +1,68 @@
+version: '3.8'
+
+services:
+  # Servicio principal de Laravel (API)
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: localsaas-backend
+    container_name: localsaas-app
+    restart: unless-stopped
+    tty: true
+    environment:
+      SERVICE_NAME: app
+      SERVICE_TAGS: dev
+    volumes:
+      - .:/var/www
+    networks:
+      - localsaas-network
+
+  # Servidor Web Nginx
+  webserver:
+    image: nginx:alpine
+    container_name: localsaas-webserver
+    restart: unless-stopped
+    tty: true
+    ports:
+      - "8000:80"
+    volumes:
+      - .:/var/www
+      - ./docker/nginx/conf.d/:/etc/nginx/conf.d/
+    networks:
+      - localsaas-network
+
+  # Base de Datos PostgreSQL
+  db:
+    image: postgres:16-alpine
+    container_name: localsaas-db
+    restart: unless-stopped
+    tty: true
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-localsaas}
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    networks:
+      - localsaas-network
+
+  # Servidor Redis (Colas y Cache)
+  redis:
+    image: redis:alpine
+    container_name: localsaas-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    networks:
+      - localsaas-network
+
+networks:
+  localsaas-network:
+    driver: bridge
+
+volumes:
+  dbdata:
+    driver: local
